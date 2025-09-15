@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
@@ -104,9 +103,9 @@ func (b *backend) pathLogin(ctx context.Context, req *logical.Request, d *framew
 		return logical.ErrorResponse("missing vmname"), nil
 	}
 
-	role := d.Get("role").(string)
+	roleName := d.Get("role").(string)
 
-	if role == "" {
+	if roleName == "" {
 		return logical.ErrorResponse("missing role"), nil
 	}
 
@@ -143,7 +142,7 @@ func (b *backend) pathLogin(ctx context.Context, req *logical.Request, d *framew
 		return logical.ErrorResponse("Invalid VM name"), nil
 	}
 
-	if role != vmoutput.Role {
+	if roleName != vmoutput.Role {
 		return logical.ErrorResponse("Invalid role"), nil
 	}
 
@@ -155,30 +154,26 @@ func (b *backend) pathLogin(ctx context.Context, req *logical.Request, d *framew
 		return logical.ErrorResponse("Invalid secret key"), nil
 	}
 
-	vmdata, _ := b.role(ctx, req.Storage, role)
+	role, _ := b.role(ctx, req.Storage, roleName)
 
-	policies := vmdata.Policies
+	policies := role.TokenPolicies
 
-	resp := &logical.Response{
-		Auth: &logical.Auth{
-			Metadata: map[string]string{
-				"vmname":   vmname,
-				"policies": strings.Join(policies, ","),
-			},
-			DisplayName: vmname,
-			LeaseOptions: logical.LeaseOptions{
-				TTL:       30 * time.Minute,
-				MaxTTL:    60 * time.Minute,
-				Renewable: true,
-			},
-			Alias: &logical.Alias{
-				Name: vmname,
-			},
+	auth := &logical.Auth{
+		Metadata: map[string]string{
+			"vmname":   vmname,
+			"policies": strings.Join(policies, ","),
+		},
+		DisplayName: vmname,
+		Alias: &logical.Alias{
+			Name: vmname,
 		},
 	}
-	resp.Auth.Policies = append(resp.Auth.Policies, policies...)
 
-	return resp, nil
+	role.PopulateTokenAuth(auth)
+
+	return &logical.Response{
+		Auth: auth,
+	}, nil
 }
 
 const pathLoginSyn = `
