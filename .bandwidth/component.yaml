@@ -6,6 +6,7 @@ metadata:
   description: Forked from https://github.com/martezr/vault-plugin-auth-vsphere
   annotations:
     github.com/project-slug: Bandwidth/vault-plugin-auth-vsphere
+    bandwidth.com/languages: Go,Shell,Terraform
   organization: BW
   costCenter: Development - Software Infra
   platformType: N/A
