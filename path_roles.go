@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/helper/policyutil"
+	"github.com/hashicorp/vault/sdk/helper/tokenutil"
 	"github.com/hashicorp/vault/sdk/logical"
 )
 
@@ -24,17 +25,17 @@ func pathListRoles(b *backend) *framework.Path {
 }
 
 func pathRoles(b *backend) *framework.Path {
-	return &framework.Path{
+	p := &framework.Path{
 		Pattern: "role/" + framework.GenericNameRegex("role"),
 		Fields: map[string]*framework.FieldSchema{
 			"role": {
 				Type:        framework.TypeString,
 				Description: "Role associated with the virtual machine.",
 			},
-
 			"policies": {
 				Type:        framework.TypeCommaStringSlice,
-				Description: "Comma-separated list of policies associated to the vm.",
+				Description: tokenutil.DeprecationText("token_policies"),
+				Deprecated:  true,
 			},
 		},
 
@@ -48,6 +49,9 @@ func pathRoles(b *backend) *framework.Path {
 		HelpSynopsis:    pathUserHelpSyn,
 		HelpDescription: pathUserHelpDesc,
 	}
+
+	tokenutil.AddTokenFields(p.Fields)
+	return p
 }
 
 func (b *backend) pathRoleDelete(ctx context.Context, req *logical.Request, d *framework.FieldData) (*logical.Response, error) {
@@ -131,8 +135,11 @@ func (b *backend) pathRoleList(ctx context.Context, req *logical.Request, d *fra
 
 // RoleEntry stores all the options that are set on a VM
 type RoleEntry struct {
-	Role     string
-	Policies []string
+	tokenutil.TokenParams
+	// Role is the role name
+	Role string
+	// Deprecated by TokenParams
+	Policies []string `json:"policies"`
 }
 
 const pathUserHelpSyn = `
